@@ -14,14 +14,27 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+require_relative "../toys/gapic/.lib/subprocess_tools"
+
 expand :clean, paths: :gitignore
 
-expand :rubocop, bundler: true
+tool "rubocop" do
+  desc "Run rubocop on the current project."
+  include :exec, e: true
+  disable_argument_parsing
 
-expand :minitest do |t|
-  t.libs = ["toys/gapic/lib"]
-  t.files = "test/**/*_test.rb"
-  t.use_bundler
+  def run
+    GapicSubprocessTools.run_rubocop self
+  end
+end
+
+tool "test" do
+  desc "Run minitest-based tests for the current project."
+  GapicSubprocessTools.configure_minitest_flags self
+
+  def run
+    GapicSubprocessTools.run_minitest self, default_libs: ["toys/gapic/lib"], default_files: ["test/**/*_test.rb"]
+  end
 end
 
 tool "release" do

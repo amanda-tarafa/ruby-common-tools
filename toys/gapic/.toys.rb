@@ -16,6 +16,8 @@
 
 toys_version! ">= 0.15.3"
 
+require_relative ".lib/subprocess_tools"
+
 # Prepend the nested lib directory to the RUBYLIB search path.
 # This ensures that test suites or subprocesses spawned by Toys tasks (such as
 # test runs or conformance tests) can load "gapic/minitest_junit_preloader"
@@ -25,12 +27,24 @@ ENV["RUBYLIB"] = [lib_path, ENV["RUBYLIB"]].compact.join File::PATH_SEPARATOR
 
 expand :clean, paths: :gitignore
 
-expand :rubocop, bundler: true
+tool "rubocop" do
+  desc "Run rubocop on the current project."
+  include :exec, e: true
+  disable_argument_parsing
 
-expand :yardoc do |t|
-  t.generate_output_flag = true
-  t.fail_on_warning = true
-  t.use_bundler
+  def run
+    GapicSubprocessTools.run_rubocop self
+  end
+end
+
+tool "yardoc" do
+  desc "Run yardoc on the current project."
+  include :exec, e: true
+  flag :generate_output, "--[no-]output", default: true, desc: "Whether to generate output"
+
+  def run
+    GapicSubprocessTools.run_yardoc self
+  end
 end
 
 tool "yard", delegate_to: "yardoc"
@@ -39,10 +53,13 @@ expand :gem_build
 
 expand :gem_build, name: "install", install_gem: true
 
-expand :minitest do |t|
-  t.libs = ["lib", "test"]
-  t.use_bundler
-  t.files = "test/**/*_test.rb"
+tool "test" do
+  desc "Run minitest-based tests for the current project."
+  GapicSubprocessTools.configure_minitest_flags self
+
+  def run
+    GapicSubprocessTools.run_minitest self, default_libs: ["lib", "test"], default_files: ["test/**/*_test.rb"]
+  end
 end
 
 tool "bundle" do
@@ -51,10 +68,11 @@ tool "bundle" do
   include :exec, e: true
 
   def run
-    Dir.chdir context_directory
-    Bundler.with_clean_env do
-      exec ["bundle", update ? "update" : "install"]
-    end
+    GapicSubprocessTools.exec_unbundled(
+      self,
+      ["bundle", update ? "update" : "install"],
+      chdir: context_directory || ::Dir.getwd
+    )
   end
 end
 
@@ -114,13 +132,11 @@ tool "samples-bundle" do
       puts "No samples present"
       exit 0
     end
-    Dir.chdir "samples"
-    saved_selector = ENV["GOOGLE_CLOUD_SAMPLES_TEST"]
-    ENV["GOOGLE_CLOUD_SAMPLES_TEST"] = main_branch ? "master" : "not_master"
-    begin
-      exec ["bundle", update ? "update" : "install"]
-    ensure
-      ENV["GOOGLE_CLOUD_SAMPLES_TEST"] = saved_selector
-    end
+    GapicSubprocessTools.exec_unbundled(
+      self,
+      ["bundle", update ? "update" : "install"],
+      extra_env: { "GOOGLE_CLOUD_SAMPLES_TEST" => main_branch ? "master" : "not_master" },
+      chdir: File.join(context_directory, "samples")
+    )
   end
 end

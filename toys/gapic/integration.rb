@@ -14,6 +14,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+require_relative ".lib/subprocess_tools"
+
 flag :project, "--project=PROJECT", desc: "The project for integration tests"
 flag :keyfile, "--keyfile=KEYFILE", desc: "Credentials JSON file or content"
 
@@ -128,12 +130,17 @@ def run_samples main_branch:
     saved_selector = ENV["GOOGLE_CLOUD_SAMPLES_TEST"]
     ENV["GOOGLE_CLOUD_SAMPLES_TEST"] = main_branch ? "master" : "not_master"
     begin
-      exec ["bundle", samples_bundle_update ? "update" : "install"]
+      GapicSubprocessTools.exec_unbundled self, ["bundle", samples_bundle_update ? "update" : "install"]
       result = exec_separate_tool ["system", "tools", "show", "test", "--local"], e: false, out: :null
       if result.success?
-        exec_separate_tool ["test"]
+        resolved_env = GapicSubprocessTools.unbundled_env
+        if resolved_env
+          exec_separate_tool ["test"], env: resolved_env
+        else
+          exec_separate_tool ["test"]
+        end
       else
-        exec ["bundle", "exec", "rake", "test"]
+        GapicSubprocessTools.exec_unbundled self, ["bundle", "exec", "rake", "test"]
       end
     ensure
       ENV["GOOGLE_CLOUD_SAMPLES_TEST"] = saved_selector
@@ -141,16 +148,28 @@ def run_samples main_branch:
   end
 end
 
-expand :minitest do |t|
-  t.name = "_acceptance"
-  t.libs = ["lib", "acceptance"]
-  t.use_bundler
-  t.files = "acceptance/**/*_test.rb"
+tool "_acceptance" do
+  desc "Run minitest-based tests for the current project."
+  GapicSubprocessTools.configure_minitest_flags self
+
+  def run
+    GapicSubprocessTools.run_minitest(
+      self,
+      default_libs: ["lib", "acceptance"],
+      default_files: ["acceptance/**/*_test.rb"]
+    )
+  end
 end
 
-expand :minitest do |t|
-  t.name = "_smoke"
-  t.libs = ["lib", "acceptance"]
-  t.use_bundler
-  t.files = "acceptance/**/*smoke_test.rb"
+tool "_smoke" do
+  desc "Run minitest-based tests for the current project."
+  GapicSubprocessTools.configure_minitest_flags self
+
+  def run
+    GapicSubprocessTools.run_minitest(
+      self,
+      default_libs: ["lib", "acceptance"],
+      default_files: ["acceptance/**/*smoke_test.rb"]
+    )
+  end
 end
