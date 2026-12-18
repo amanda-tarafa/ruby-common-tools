@@ -6,6 +6,21 @@
   ],
   "rangeStrategy": "widen",
   "timezone": "UTC",
+  "constraints": {
+    "ruby": "~> 3.2.0"
+  },
+  "minimumReleaseAge": "7 days",
+  "internalChecksFilter": "strict",
+  "lockFileMaintenance": {
+    "enabled": true,
+    "automerge": false,
+    "updateNotScheduled": false,
+    "schedule": [
+      "* 0-11 4 * *"
+    ],
+    "rebaseWhen": "behind-base-branch",
+    "prConcurrentLimit": 0
+  },
   "ignorePaths": [
     "**/node_modules/**",
     "**/bower_components/**",
@@ -43,6 +58,38 @@
         "ruby-version"
       ],
       "enabled": false
+    },
+    {
+      "description": "Manage Renovate tool constraints (constraints.ruby) manually",
+      "matchManagers": [
+        "renovate-config"
+      ],
+      "matchDepTypes": [
+        "tool-constraint"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "Clear release-age gate for update types without release timestamps",
+      "matchUpdateTypes": [
+        "lockFileMaintenance",
+        "replacement",
+        "pin",
+        "bump",
+        "lockfileUpdate",
+        "rollback"
+      ],
+      "minimumReleaseAge": null
+    },
+    {
+      "description": "Allow gcr.io Docker images without release timestamps while keeping Docker Hub fail-closed",
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchPackageNames": [
+        "/^gcr\\.io\\//"
+      ],
+      "minimumReleaseAgeBehaviour": "timestamp-optional"
     }
   ]
 }
